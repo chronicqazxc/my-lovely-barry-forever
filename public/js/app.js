@@ -120,7 +120,6 @@ function renderStatic() {
   $('lang').ariaLabel = t('lang.label');
   $('lang').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   $('lb-close').ariaLabel = t('common.close');
-  $('mem-close').ariaLabel = t('common.close');
   $('lb-prev').ariaLabel = t('lightbox.prev');
   $('lb-next').ariaLabel = t('lightbox.next');
   renderThemeButton();
@@ -371,7 +370,10 @@ function renderDiary() {
   state.diaryPage = Math.min(Math.max(1, state.diaryPage), pages);
   const shown = all.slice((state.diaryPage - 1) * DIARY_PER_PAGE, state.diaryPage * DIARY_PER_PAGE);
   clampObserver = new ResizeObserver((entries) => {
-    for (const { target } of entries) target.closest('.entry').toggleAttribute('data-clamped', target.scrollHeight > target.clientHeight + 2);
+    for (const { target } of entries) {
+      const entry = target.closest('.entry');
+      if (!entry.hasAttribute('data-expanded')) entry.toggleAttribute('data-clamped', target.scrollHeight > target.clientHeight + 2);
+    }
   });
   $('entries').replaceChildren(
     ...shown.map((d) => {
@@ -380,17 +382,17 @@ function renderDiary() {
       const alt = e.title || e.date;
       const photo = d.youtubeId
         ? el('figure', { className: 'entry-photo entry-video' },
-          el('button', { type: 'button', ariaLabel: `${alt}, ${state.t('diary.play')}`, onclick: () => openMemory(d, { play: true }) },
+          el('button', { type: 'button', ariaLabel: `${alt}, ${state.t('diary.play')}`, onclick: (ev) => ev.currentTarget.replaceWith(ytPlayer(d.youtubeId, alt)) },
             el('img', { src: ytThumb(d.youtubeId), alt: '', loading: 'lazy' }), el('span', { className: 'play', ariaHidden: 'true', textContent: '▶' })))
         : d.photoUrl ? el('figure', { className: 'entry-photo' },
-          el('button', { type: 'button', ariaLabel: `${alt}, ${state.t('diary.open')}`, onclick: () => openMemory(d) },
+          el('button', { type: 'button', ariaLabel: alt, onclick: () => openLightbox([{ url: d.photoUrl, alt, title: e.title, caption: '' }], 0) },
             el('img', { src: d.photoUrl, alt, loading: 'lazy' }))) : '';
       clampObserver.observe(body);
       return el('article', { className: 'entry', dataset: { reveal: '' } },
         el('div', { className: 'entry-when' }, el('time', { className: 'entry-date', dateTime: d.date, textContent: e.date }), placeLink(d.location)),
         el('div', { className: photo ? 'entry-main has-photo' : 'entry-main' },
           e.title ? el('h4', { className: 'entry-title', textContent: e.title }) : '', body, photo,
-          el('button', { type: 'button', className: 'pill entry-open', textContent: state.t('diary.open'), onclick: () => openMemory(d) })));
+          el('button', { type: 'button', className: 'pill entry-open', textContent: state.t('diary.open'), ariaExpanded: 'false', onclick: toggleEntry })));
     })
   );
   renderPagination($('diary-pagination'), state.diaryPage, pages, (n) => {
@@ -402,28 +404,22 @@ function renderDiary() {
   refreshMotion();
 }
 
-// Full memory in a pop-up (native <dialog>: focus trap and Esc come for free).
+// Long memories open in place ("Read more" / "Show less"); no pop-up, which in-app browsers showed too big to close.
+function toggleEntry(ev) {
+  const btn = ev.currentTarget;
+  const entry = btn.closest('.entry');
+  const open = entry.toggleAttribute('data-expanded');
+  btn.textContent = state.t(open ? 'diary.less' : 'diary.open');
+  btn.ariaExpanded = String(open);
+  if (!open && entry.getBoundingClientRect().top < 0) entry.scrollIntoView({ block: 'start' }); // back to the card's start after a long read
+}
 const ytThumb = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-// The player is created only when the pop-up opens (nothing loads from YouTube before) and removed when it closes.
-const ytPlayer = (id, title, autoplay) => el('div', { className: 'entry-photo entry-player' }, el('iframe', {
-  src: `https://www.youtube-nocookie.com/embed/${id}?rel=0${autoplay ? '&autoplay=1' : ''}`, title,
+// The player replaces the thumbnail only when pressed (nothing loads from YouTube before).
+const ytPlayer = (id, title) => el('div', { className: 'entry-player' }, el('iframe', {
+  src: `https://www.youtube-nocookie.com/embed/${id}?rel=0&autoplay=1`, title,
   allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true,
   referrerPolicy: 'strict-origin-when-cross-origin', // YouTube refuses embeds without a referrer
 }));
-function openMemory(d, { play = false } = {}) {
-  const e = entryParts(d);
-  $('memory-body').replaceChildren(
-    el('time', { className: 'entry-date', dateTime: d.date, textContent: e.date }),
-    placeLink(d.location),
-    e.title ? el('h4', { textContent: e.title }) : '',
-    ...e.paragraphs.map((t) => el('p', { textContent: t })),
-    d.youtubeId ? ytPlayer(d.youtubeId, e.title || e.date, play)
-      : d.photoUrl ? el('figure', { className: 'entry-photo' }, el('img', { src: d.photoUrl, alt: e.title || e.date })) : ''
-  );
-  $('memory').scrollTop = 0;
-  document.body.style.overflow = 'hidden';
-  $('memory').showModal();
-}
 
 // ---- lightbox --------------------------------------------------------------
 
@@ -504,10 +500,6 @@ function bind() {
     })
   );
   $('theme').addEventListener('click', toggleTheme);
-  const memory = $('memory');
-  $('mem-close').addEventListener('click', () => memory.close());
-  memory.addEventListener('click', (e) => { if (e.target === memory) memory.close(); }); // click on the backdrop
-  memory.addEventListener('close', () => { document.body.style.overflow = ''; $('memory-body').replaceChildren(); }); // emptied so a playing video stops
   document.addEventListener('themechange', () => { renderThemeButton(); setFavicon(); });
 
   $('lb-close').addEventListener('click', closeLightbox);
