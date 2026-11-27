@@ -56,6 +56,11 @@
   "diary.less": "收合",
   "diary.play": "播放影片",
   "comments.edited": "（{date} 已編輯）",
+  "comments.more": "閱讀全文",
+  "comments.less": "收合",
+  "comments.prev": "上一則留言",
+  "comments.next": "下一則留言",
+  "comments.position": "{n} / {total}",
   "diary.map": "在地圖中開啟",
   "footer": "紀念 Barry · 2011 – 2026",
   "content": {

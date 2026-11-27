@@ -56,6 +56,11 @@
   "diary.less": "閉じる",
   "diary.play": "動画を再生",
   "comments.edited": "（{date} 編集）",
+  "comments.more": "続きを読む",
+  "comments.less": "閉じる",
+  "comments.prev": "前のメッセージ",
+  "comments.next": "次のメッセージ",
+  "comments.position": "{n} / {total}",
   "diary.map": "地図で開く",
   "footer": "ベリーの思い出に · 2011 – 2026",
   "content": {

@@ -56,6 +56,11 @@
   "diary.less": "접기",
   "diary.play": "영상 재생",
   "comments.edited": "({date} 수정됨)",
+  "comments.more": "더 보기",
+  "comments.less": "접기",
+  "comments.prev": "이전 메시지",
+  "comments.next": "다음 메시지",
+  "comments.position": "{n} / {total}",
   "diary.map": "지도에서 열기",
   "footer": "배리를 기억하며 · 2011 – 2026",
   "content": {

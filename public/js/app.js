@@ -37,10 +37,16 @@ async function getJson(url, tries = 3) {
   return null;
 }
 
+// Page 1 replaces the list; later pages (loaded while the visitor swipes) are added to it.
 async function loadComments(page = 1) {
   const data = await getJson(`/api/comments?page=${page}`);
   state.commentsFailed = !data;
-  if (data) state.comments = data;
+  if (!data) return [];
+  if (page === 1) { state.comments = data; return data.items; }
+  const have = new Set(state.comments.items.map((c) => c.id));
+  const added = data.items.filter((c) => !have.has(c.id)); // a newly approved message can shift the pages
+  state.comments = { ...data, items: [...state.comments.items, ...added] };
+  return added;
 }
 
 async function loadSite() {
@@ -52,7 +58,7 @@ async function loadSite() {
 // If a load failed (offline, server restarting), try again when the connection is back or the tab is revisited.
 async function recoverFailedLoads() {
   if (!state.commentsFailed && !state.siteFailed) return;
-  await Promise.all([state.siteFailed && loadSite(), state.commentsFailed && loadComments(state.comments.page)]);
+  await Promise.all([state.siteFailed && loadSite(), state.commentsFailed && loadComments(1)]);
   renderAll();
 }
 
@@ -242,33 +248,121 @@ function updateMessageLimit() {
   $('message-count').textContent = `${box.value.length} / ${box.maxLength}`;
 }
 
-function renderComments() {
-  const { items, page, pages } = state.comments;
+// ---- messages: one swipe row ---------------------------------------------------
+// All approved messages sit in one horizontal row (newest first), so the section keeps its height and the
+// closing page stays near. Long messages fold ("Read more" / "Show less"); more pages load while swiping.
+let commentClamp = null;
+let loadingMoreComments = null;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function commentCard(c) {
   const fmt = new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium' });
+  const msg = el('p', { className: 'msg', textContent: c.message });
+  commentClamp.observe(msg);
+  const openPhoto = () => {
+    const photos = state.comments.items.filter((x) => x.photoUrl).map((x) => ({ id: x.id, url: x.photoUrl, alt: x.name, title: x.name, caption: x.message }));
+    openLightbox(photos, photos.findIndex((p) => p.id === c.id));
+  };
+  return el('li', {},
+    el('span', { className: 'av', ariaHidden: 'true', textContent: [...c.name][0]?.toUpperCase() ?? '' }),
+    el('div', {},
+      el('span', { className: 'who', textContent: c.name }),
+      el('time', { dateTime: c.createdAt, textContent: fmt.format(new Date(c.createdAt)) }),
+      c.editedAt ? el('time', { className: 'edited', dateTime: c.editedAt, textContent: state.t('comments.edited', { date: fmt.format(new Date(c.editedAt)) }) }) : ''),
+    msg,
+    el('button', { type: 'button', className: 'pill comment-more', textContent: state.t('comments.more'), ariaExpanded: 'false', onclick: toggleComment }),
+    c.photoUrl ? el('button', { type: 'button', className: 'cphoto', ariaLabel: c.name, onclick: openPhoto },
+      el('img', { src: c.photoUrl, alt: c.name, loading: 'lazy' })) : '');
+}
+
+function toggleComment(ev) {
+  const btn = ev.currentTarget;
+  const card = btn.closest('li');
+  const open = card.toggleAttribute('data-expanded');
+  btn.textContent = state.t(open ? 'comments.less' : 'comments.more');
+  btn.ariaExpanded = String(open);
+  if (!open && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' }); // back to the card's start after a long read
+}
+
+function renderComments() {
+  const { items } = state.comments;
   $('comments-empty').hidden = items.length > 0 || Boolean(state.commentsFailed); // don't claim "no comments" when the load failed
-  // Messages are shown in full; a visitor's photo (if any) sits under the message and opens in the lightbox.
-  const photoItems = items.filter((c) => c.photoUrl).map((c) => ({ id: c.id, url: c.photoUrl, alt: c.name, title: c.name, caption: c.message }));
-  $('comments').replaceChildren(
-    ...items.map((c) => {
-      const photo = photoItems.find((p) => p.id === c.id);
-      return el('li', { dataset: { reveal: '' } },
-        el('span', { className: 'av', ariaHidden: 'true', textContent: [...c.name][0]?.toUpperCase() ?? '' }),
-        el('div', {},
-          el('span', { className: 'who', textContent: c.name }),
-          el('time', { dateTime: c.createdAt, textContent: fmt.format(new Date(c.createdAt)) }),
-          c.editedAt ? el('time', { className: 'edited', dateTime: c.editedAt, textContent: state.t('comments.edited', { date: fmt.format(new Date(c.editedAt)) }) }) : ''),
-        el('p', { textContent: c.message }),
-        photo ? el('button', { type: 'button', className: 'cphoto', ariaLabel: c.name, onclick: () => openLightbox(photoItems, photoItems.indexOf(photo)) },
-          el('img', { src: c.photoUrl, alt: c.name, loading: 'lazy' })) : '');
-    })
-  );
+  commentClamp?.disconnect();
+  commentClamp = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const card = target.closest('li');
+      if (card && !card.hasAttribute('data-expanded')) card.toggleAttribute('data-clamped', target.scrollHeight > target.clientHeight + 2);
+    }
+  });
+  const row = $('comments');
+  row.hidden = items.length === 0;
+  row.ariaLabel = state.t('section.messages');
+  row.replaceChildren(...items.map(commentCard));
   updateMessageLimit();
-  renderPagination($('pagination'), page, pages, gotoCommentPage);
+  updateCommentBar();
   // Guestbook at its limit: replace the form with a kind notice.
   $('tribute-form').hidden = Boolean(state.comments.full);
   $('guestbook-full').hidden = !state.comments.full;
   refreshMotion();
 }
+
+const commentTotal = () => Math.max(state.comments.total ?? 0, state.comments.items.length);
+
+// The card nearest the middle of the row (first / last at the two ends).
+function currentComment() {
+  const row = $('comments');
+  const cards = row.children;
+  if (!cards.length || row.scrollLeft <= 2) return 0;
+  if (row.scrollLeft + row.clientWidth >= row.scrollWidth - 2) return cards.length - 1;
+  const mid = row.scrollLeft + row.clientWidth / 2;
+  let best = 0;
+  for (let i = 1; i < cards.length; i++) {
+    if (Math.abs(cards[i].offsetLeft + cards[i].offsetWidth / 2 - mid) < Math.abs(cards[best].offsetLeft + cards[best].offsetWidth / 2 - mid)) best = i;
+  }
+  return best;
+}
+
+function updateCommentBar() {
+  const total = commentTotal();
+  const i = currentComment();
+  $('comments-bar').hidden = total < 2;
+  $('comments-pos').textContent = state.t('comments.position', { n: Math.min(i + 1, total), total });
+  for (const [id, key] of [['comments-prev', 'comments.prev'], ['comments-next', 'comments.next']]) {
+    $(id).ariaLabel = state.t(key);
+    $(id).title = state.t(key);
+  }
+  $('comments-prev').disabled = i <= 0;
+  $('comments-next').disabled = i >= total - 1;
+  if (i >= state.comments.items.length - 3) loadMoreComments(); // fetch the next page before the visitor reaches the end
+}
+
+function loadMoreComments() {
+  const { page = 1, pages = 1 } = state.comments;
+  if (loadingMoreComments || page >= pages) return loadingMoreComments;
+  loadingMoreComments = loadComments(page + 1).then((added) => {
+    $('comments').append(...added.map(commentCard));
+    loadingMoreComments = null;
+    updateCommentBar();
+  });
+  return loadingMoreComments;
+}
+
+async function stepComment(d) {
+  const i = currentComment() + d;
+  if (i >= state.comments.items.length) await loadMoreComments();
+  const row = $('comments');
+  const card = row.children[Math.max(0, Math.min(row.children.length - 1, i))];
+  if (!card) return;
+  row.scrollTo({ left: card.offsetLeft - (row.clientWidth - card.offsetWidth) / 2, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
+
+let commentScrollTick = 0;
+$('comments').addEventListener('scroll', () => {
+  cancelAnimationFrame(commentScrollTick);
+  commentScrollTick = requestAnimationFrame(updateCommentBar);
+}, { passive: true });
+$('comments-prev').addEventListener('click', () => stepComment(-1));
+$('comments-next').addEventListener('click', () => stepComment(1));
 
 // 1 … 4 5 [6] 7 8 … 20
 function pageList(page, pages) {
@@ -304,13 +398,6 @@ function renderPagination(nav, page, pages, go) {
     ),
     btn('›', page < pages ? page + 1 : null, { ariaLabel: state.t('pagination.next'), title: state.t('pagination.next') })
   );
-}
-
-async function gotoCommentPage(n) {
-  if (n === null) return;
-  await loadComments(n);
-  renderComments();
-  $('comments').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderAll() {

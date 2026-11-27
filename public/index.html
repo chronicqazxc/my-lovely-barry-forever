@@ -103,10 +103,14 @@
       <div class="wrap">
         <p class="sec-label" data-i18n="section.messages" data-reveal></p>
         <div class="tributes-grid">
-          <div>
-            <ul class="comments" id="comments"></ul>
+          <div class="tributes-list">
+            <ul class="comments" id="comments" tabindex="0"></ul>
             <p class="empty" id="comments-empty" data-i18n="messages.empty" hidden></p>
-            <nav class="pagination" id="pagination" hidden></nav>
+            <div class="msg-bar" id="comments-bar" hidden>
+              <button class="msg-arrow" id="comments-prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <span class="msg-pos" id="comments-pos"></span>
+              <button class="msg-arrow" id="comments-next" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
           </div>
           <div class="tribute-aside" data-reveal>
             <p class="empty" id="guestbook-full" data-i18n="form.full" hidden></p>

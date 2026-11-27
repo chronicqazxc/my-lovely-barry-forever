@@ -56,6 +56,11 @@
   "diary.less": "Show less",
   "diary.play": "Play the video",
   "comments.edited": "(edited {date})",
+  "comments.more": "Read more",
+  "comments.less": "Show less",
+  "comments.prev": "Previous message",
+  "comments.next": "Next message",
+  "comments.position": "{n} / {total}",
   "diary.map": "Open in maps",
   "footer": "In loving memory of Barry · 2011 – 2026",
   "content": {
