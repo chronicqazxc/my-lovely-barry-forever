@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RETIRED 2026-12-22: production runs on Cloud Run (cloudrun.sh). Kept only to rebuild a VM, see README.md.
 # Deploys Barry's site to its own VM. The image is built HERE (for the VM's linux/amd64) and shipped, never built
 # on the 1 GB VM (a build there can run it out of memory).
 #

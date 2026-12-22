@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# TEST copy of the site on Cloud Run, with a bucket mounted as the data folder. It does not touch the VM,
-# the static IP, DNS or the backup bucket (the backup is only read).
+# TEST copy of the site on Cloud Run, with a bucket mounted as the data folder. It does not touch
+# production, DNS or the backup bucket (the backup is only read).
 #
 #   PROJECT=<id> ./deploy/cloudrun-test.sh up       # create/refresh: copy the latest backup, build, deploy
 #   PROJECT=<id> ./deploy/cloudrun-test.sh deploy   # build + deploy code only (keeps the test data and password)

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RETIRED 2026-12-22: production runs on Cloud Run (cloudrun.sh). Kept only to rebuild a VM, see README.md.
 # Runs as root on the VM at every boot (set by gcp-setup.sh). Idempotent. Debian 12.
 #  1. A 1 GB swap file (a 1 GB VM can run out of memory while Docker loads an image). Done first so a later
 #     failure can't skip it.

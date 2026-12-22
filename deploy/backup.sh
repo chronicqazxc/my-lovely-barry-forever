@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RETIRED 2026-12-22: production runs on Cloud Run (cloudrun.sh). Kept only to rebuild a VM, see README.md.
 # Runs ON THE VM (nightly via cron, see `deploy.sh backup-install`). Archives the data volume (db.json + uploads/)
 # and copies it to the backup bucket. The bucket deletes copies after 30 days (lifecycle rule from gcp-setup.sh).
 # db.json is written atomically, so a live archive is safe.

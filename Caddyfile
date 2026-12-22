@@ -1,3 +1,4 @@
+# Production no longer uses this (retired 2026-12-22, see deploy/README.md). Local test or VM rebuild only.
 # One site, automatic HTTPS. DOMAIN comes from .env (needs a DNS A record pointing at this VM's IP).
 # Caddy forwards X-Forwarded-Proto, which is what makes the admin cookie "Secure".
 {$DOMAIN} {

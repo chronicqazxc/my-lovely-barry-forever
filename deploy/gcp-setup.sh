@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RETIRED 2026-12-22: production runs on Cloud Run (cloudrun.sh). Kept only to rebuild a VM, see README.md.
 # ONE-TIME: creates the Google Cloud resources for Barry's site. NOTHING here runs automatically,
 # and it creates billable resources (VM ~ $6/month + disk + IPv4 address ~ $3.65/month). Read it, then run it
 # yourself:   PROJECT=<your-project-id> ./deploy/gcp-setup.sh

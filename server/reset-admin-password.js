@@ -1,6 +1,6 @@
 // Emergency recovery if the admin password is forgotten: removes the password set in the admin, so the initial
 // ADMIN_PASSWORD from .env works again, and signs out every session. Then restart the app.
-//   on the VM:  sudo docker exec barry-barry-1 node server/reset-admin-password.js && sudo docker compose restart barry
+//   production: see "Admin password" in deploy/README.md
 //   locally:    DATA_DIR=./data node server/reset-admin-password.js
 import fs from 'node:fs';
 import path from 'node:path';

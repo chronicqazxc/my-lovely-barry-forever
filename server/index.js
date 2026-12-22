@@ -41,7 +41,7 @@ const auth = createAuth({
 });
 
 const app = express();
-app.set('trust proxy', 1); // behind Caddy
+app.set('trust proxy', 1); // one proxy in front (Cloud Run; Caddy on a VM)
 app.disable('x-powered-by');
 // Content-Security-Policy. The two pages each have one small inline script (theme, before first paint); they are
 // allowed by hash, computed from the files at startup, so editing them never needs a manual update here.

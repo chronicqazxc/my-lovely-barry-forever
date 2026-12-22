@@ -1,3 +1,4 @@
+# Production no longer uses this (retired 2026-12-22, see deploy/README.md). Local test or VM rebuild only.
 # Production stack: the app + Caddy (automatic HTTPS). Used on the VM and, with DOMAIN=localhost, locally.
 #   docker compose up -d --no-build      # on the VM (the image is built on your computer and shipped, see deploy/deploy.sh)
 #   docker compose up --build            # locally, builds the image too
