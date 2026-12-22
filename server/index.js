@@ -69,6 +69,8 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('X-Frame-Options', 'DENY'); // older browsers; frame-ancestors covers the rest
+  if (process.env.HSTS) res.setHeader('Strict-Transport-Security', 'max-age=31536000'); // Cloud Run has no Caddy in front
+  if (process.env.NOINDEX) res.setHeader('X-Robots-Tag', 'noindex, nofollow'); // test copies must stay out of search engines
   if (req.path.startsWith('/api/admin')) res.setHeader('Cache-Control', 'no-store');
   next();
 });
